@@ -197,7 +197,7 @@
     <div id="bloqueio-wrapper" class="full-screen-wrapper" style="display: none;">
         <div class="box-container" style="border: 2px solid #F44336;">
             <h2 style="color: #F44336;">Acesso Expirado</h2>
-            <p>Seu período de acesso à Boonus Agenda chegou ao fim.</p>
+            <p id="bloqueio-motivo">Seu período de acesso à Boonus Agenda chegou ao fim.</p>
             <button style="background: #333;" onclick="fazerLogout()">Sair</button>
         </div>
     </div>
@@ -581,6 +581,19 @@
             const { data: { session } } = await supabaseClient.auth.getSession();
             if (session) {
                 currentUser = session.user;
+
+                // Validação centralizada de assinatura e registro de acesso no Boonus Corp
+                if (currentUser.email && window.BoonusTracker && typeof window.BoonusTracker.validarELogar === 'function') {
+                    const check = await window.BoonusTracker.validarELogar(currentUser.email, 'agenda');
+                    if (check && !check.permitido) {
+                        const motivoEl = document.getElementById('bloqueio-motivo');
+                        if (motivoEl && check.motivo) motivoEl.innerText = check.motivo;
+                        document.getElementById('login-wrapper').style.display = 'none';
+                        document.getElementById('bloqueio-wrapper').style.display = 'flex';
+                        return;
+                    }
+                }
+
                 const { data: perfil } = await supabaseClient.from('perfis').select('data_vencimento').eq('id_usuario', currentUser.id).single();
                 if (perfil && perfil.data_vencimento && new Date(perfil.data_vencimento) < new Date()) {
                     document.getElementById('login-wrapper').style.display = 'none';
@@ -1022,7 +1035,8 @@
         function liberarBloqueioDeTela() { if (bloqueioDeTela !== null) bloqueioDeTela.release().then(() => { bloqueioDeTela = null; }); }
         function toggleFullScreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen().then(ativarBloqueioDeTela); else document.exitFullscreen().then(liberarBloqueioDeTela); }
 
-        checarSessao();
+        window.addEventListener('DOMContentLoaded', checarSessao);
     </script>
+    <script src="https://boonus.app.br/boonus-tracker.js" defer></script>
 </body>
 </html>
